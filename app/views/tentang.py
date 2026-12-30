@@ -77,14 +77,14 @@ Program lain bisa meminta prediksi tanpa membuka halaman web.
 | GET | `/api/model` | Daftar model, rentang atribut, dan skor evaluasinya |
 | POST | `/api/prediksi` | Prediksi 1 sampai 1.000 data |
 
-Jalankan dengan `uvicorn api:app --app-dir app --port 8000`. Contoh pemakaian dengan Python:
+Pada aplikasi online, alamatnya diawali `https://risiko-ibu-hamil-fafa.streamlit.app/~/+`. Contoh dengan Python:
 """
 )
 st.code(
     """import requests
 
 r = requests.post(
-    "http://localhost:8000/api/prediksi",
+    "https://risiko-ibu-hamil-fafa.streamlit.app/~/+/api/prediksi",
     json={"model": "RF",
           "data": [{"Age": 35, "SystolicBP": 140, "DiastolicBP": 90, "BS": 13, "BodyTemp": 98, "HeartRate": 70}]},
 )

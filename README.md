@@ -137,7 +137,8 @@ python tests/uji_aplikasi.py
 
 ## API prediksi
 
-Menjalankan API tanpa aplikasi web:
+API terpasang di server yang sama dengan aplikasi web. Alamat online-nya diawali
+`https://risiko-ibu-hamil-fafa.streamlit.app/~/+`, misalnya `/~/+/api/kesehatan`. API juga bisa dijalankan tanpa aplikasi web:
 
 ```bash
 uvicorn api:app --app-dir app --port 8000
