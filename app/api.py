@@ -44,6 +44,8 @@ def _sumber_daya() -> tuple[dict, dict]:
 
 
 def _galat(pesan: str, status: int, **lain) -> JSONResponse:
+    # Semua input yang salah memakai kode 400. Kode 422 dan 413 diganti menjadi galat 500 tanpa
+    # keterangan oleh server perantara Streamlit Community Cloud.
     return JSONResponse({"galat": pesan, **lain}, status_code=status)
 
 
@@ -67,7 +69,7 @@ def _prediksi_banyak(kode: str, data: list) -> JSONResponse:
     salah = [{"indeks": i, "masalah": m} for i, d in enumerate(data)
              if (m := periksa_input(d) if isinstance(d, dict) else ["Setiap data harus berupa objek JSON"])]
     if salah:
-        return _galat("Input tidak valid", 422, rincian=salah)
+        return _galat("Input tidak valid", 400, rincian=salah)
     model, meta = _sumber_daya()
     hasil = []
     for d in data:
@@ -88,21 +90,21 @@ async def prediksi(request):
     async for potongan in request.stream():
         isi += potongan
         if len(isi) > MAKS_BYTE:
-            return _galat("Ukuran permintaan terlalu besar", 413)
+            return _galat("Ukuran permintaan terlalu besar", 400)
     request._body = isi
     try:
         permintaan = await request.json()
     except ValueError:
         return _galat("Isi permintaan bukan JSON yang valid", 400)
     if not isinstance(permintaan, dict):
-        return _galat("Isi permintaan harus berupa objek JSON", 422)
+        return _galat("Isi permintaan harus berupa objek JSON", 400)
     data = permintaan.get("data")
     data = [data] if isinstance(data, dict) else data
     if not isinstance(data, list) or not 1 <= len(data) <= MAKS_DATA:
-        return _galat(f"'data' harus berisi 1 sampai {MAKS_DATA} data", 422)
+        return _galat(f"'data' harus berisi 1 sampai {MAKS_DATA} data", 400)
     kode = permintaan.get("model") or (await run_in_threadpool(_sumber_daya))[1]["model_rekomendasi"]
     if kode not in MODEL_CODES:
-        return _galat(f"Model tidak dikenal. Pilihan: {', '.join(MODEL_CODES)}", 422)
+        return _galat(f"Model tidak dikenal. Pilihan: {', '.join(MODEL_CODES)}", 400)
     return await run_in_threadpool(_prediksi_banyak, kode, data)
 
 

@@ -156,7 +156,7 @@ Contoh isi permintaan (`model` boleh dikosongkan untuk memakai model rekomendasi
 {"model": "RF", "data": [{"Age": 35, "SystolicBP": 140, "DiastolicBP": 90, "BS": 13, "BodyTemp": 98, "HeartRate": 70}]}
 ```
 
-Gula darah memakai mmol/L dan suhu memakai °F. Nilai di luar rentang wajar ditolak dengan kode 422 beserta alasannya.
+Gula darah memakai mmol/L dan suhu memakai °F. Nilai di luar rentang wajar ditolak dengan kode 400 beserta alasannya.
 
 ## Deploy ke Streamlit Community Cloud
 

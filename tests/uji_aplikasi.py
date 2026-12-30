@@ -293,7 +293,7 @@ kode_status = [requests.get(f"{url}/kesehatan", timeout=60).status_code, request
                requests.post(f"{url}/prediksi", data=b"bukan json", timeout=60).status_code, requests.get(f"{url}/prediksi", timeout=60).status_code]
 record("TC16", "API prediksi: 50 data pada enam model, lalu lima permintaan yang salah",
        "Peluang sama dengan model di aplikasi; permintaan salah ditolak dengan kode yang sesuai",
-       sama and kode_status == [200, 200, 200, 422, 422, 422, 400, 405], f"kode {kode_status}")
+       sama and kode_status == [200, 200, 200, 400, 400, 400, 400, 405], f"kode {kode_status}")
 
 # ---------------------------------------------------------------------------- TC17
 latar = latih[FEATURES].to_numpy(dtype=float)

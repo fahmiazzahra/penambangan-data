@@ -92,7 +92,7 @@ print(r.json())""",
     language="python",
 )
 st.caption(
-    "Satuan mengikuti dataset: gula darah mmol/L dan suhu °F. Nilai di luar rentang wajar ditolak dengan kode 422 beserta alasannya."
+    "Satuan mengikuti dataset: gula darah mmol/L dan suhu °F. Nilai di luar rentang wajar ditolak dengan kode 400 beserta alasannya."
 )
 
 st.subheader("Rencana pemantauan")

@@ -19,5 +19,5 @@ TC12,Mengubah kapasitas bidan dari 20 menjadi 40 per 100 ibu,Jumlah ibu yang dit
 TC13,"AI Studio tanpa kunci API: semua pertanyaan cepat, satu pertanyaan bebas, satu di luar topik",Dijawab dari hasil penelitian; di luar topik diberi daftar topik,LULUS,9 pertanyaan cepat
 TC14,Bertanya tentang prediksi terakhir di AI Studio,Jawaban memakai data pasien yang baru diprediksi,LULUS,Random Forest memprediksi **Risiko Tinggi**
 TC15,"AI Studio dengan layanan LLM tiruan: berhasil, lalu kuota habis","Jawaban LLM tampil; saat gagal, jawaban diganti ringkasan hasil beserta keterangannya",LULUS,
-TC16,"API prediksi: 50 data pada enam model, lalu lima permintaan yang salah",Peluang sama dengan model di aplikasi; permintaan salah ditolak dengan kode yang sesuai,LULUS,"kode [200, 200, 200, 422, 422, 422, 400, 405]"
+TC16,"API prediksi: 50 data pada enam model, lalu lima permintaan yang salah",Peluang sama dengan model di aplikasi; permintaan salah ditolak dengan kode yang sesuai,LULUS,"kode [200, 200, 200, 400, 400, 400, 400, 405]"
 TC17,Jumlah kontribusi atribut pada enam model,Rata-rata data latih + kontribusi = peluang Risiko Tinggi,LULUS,selisih terbesar 3.3e-16
