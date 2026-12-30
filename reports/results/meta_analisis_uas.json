@@ -1,0 +1,7 @@
+{
+  "kapasitas_acuan": 30,
+  "batas_usia": 35,
+  "n_bootstrap": 2000,
+  "n_permutasi": 10,
+  "prevalensi_tinggi": 0.24778761061946902
+}

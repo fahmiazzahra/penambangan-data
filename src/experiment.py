@@ -59,6 +59,10 @@ def model_size(est) -> int:
         return int(clf.theta_.size + clf.var_.size + clf.class_prior_.size)
     if name == "CategoricalNB":
         return int(sum(a.size for a in clf.feature_log_prob_) + clf.class_count_.size)
+    if name == "RandomForestClassifier":
+        return int(sum(t.tree_.node_count for t in clf.estimators_))
+    if name == "LogisticRegression":
+        return int(clf.coef_.size + clf.intercept_.size)
     return int(clf.n_classes_ if hasattr(clf, "n_classes_") else 0)
 
 
@@ -249,6 +253,35 @@ def make_plots(df: pd.DataFrame, summary: pd.DataFrame):
 
 
 # ----------------------------------------------------------------------------- main
+METRIC_COLS = [
+    "accuracy", "balanced_accuracy", "precision_macro", "recall_macro", "f1_macro", "auc_ovr_macro",
+    "recall_low", "recall_mid", "recall_high", "precision_high", "f1_high",
+    "waktu_latih_ms", "waktu_prediksi_ms_per_1000", "ukuran_model",
+]
+
+
+def summarize(df: pd.DataFrame) -> pd.DataFrame:
+    summary = df.groupby(["skenario", "model", "konfigurasi"])[METRIC_COLS].agg(["mean", "std"])
+    summary.columns = [f"{a}_{b}" for a, b in summary.columns]
+    return summary.reset_index()
+
+
+def build_tasks(scenarios: dict, models: dict, repeats: int) -> list[tuple]:
+    tasks = []
+    for scn, sd in scenarios.items():
+        X = sd["data"][FEATURES].to_numpy(dtype=float)
+        y = sd["data"][TARGET].to_numpy()
+        groups = sd["groups"].to_numpy()
+        for rep in range(repeats):
+            cv = StratifiedGroupKFold(N_OUTER_FOLDS, shuffle=True, random_state=RANDOM_STATE + rep)
+            for fold, (tr, te) in enumerate(cv.split(X, y, groups)):
+                for code, spec in models.items():
+                    configs = ["default"] if spec["grid"] is None else ["default", "tuned"]
+                    for config in configs:
+                        tasks.append((scn, rep, fold, code, config, spec, X, y, groups, tr, te))
+    return tasks
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeats", type=int, default=10)
@@ -265,19 +298,7 @@ def main():
     scenarios = build_scenarios()
     models = build_models()
 
-    tasks = []
-    for scn, sd in scenarios.items():
-        X = sd["data"][FEATURES].to_numpy(dtype=float)
-        y = sd["data"][TARGET].to_numpy()
-        groups = sd["groups"].to_numpy()
-        for rep in range(args.repeats):
-            cv = StratifiedGroupKFold(N_OUTER_FOLDS, shuffle=True, random_state=RANDOM_STATE + rep)
-            for fold, (tr, te) in enumerate(cv.split(X, y, groups)):
-                for code, spec in models.items():
-                    configs = ["default"] if spec["grid"] is None else ["default", "tuned"]
-                    for config in configs:
-                        tasks.append((scn, rep, fold, code, config, spec, X, y, groups, tr, te))
-
+    tasks = build_tasks(scenarios, models, args.repeats)
     print(f"Total tugas evaluasi: {len(tasks)}")
     t0 = time.time()
     rows = Parallel(n_jobs=args.jobs, verbose=5)(delayed(run_fold)(*t) for t in tasks)
@@ -286,14 +307,7 @@ def main():
     df = pd.DataFrame(rows)
     df.to_csv(RESULTS_DIR / "skor_per_fold.csv", index=False)
 
-    metric_cols = [
-        "accuracy", "balanced_accuracy", "precision_macro", "recall_macro", "f1_macro", "auc_ovr_macro",
-        "recall_low", "recall_mid", "recall_high", "precision_high", "f1_high",
-        "waktu_latih_ms", "waktu_prediksi_ms_per_1000", "ukuran_model",
-    ]
-    summary = df.groupby(["skenario", "model", "konfigurasi"])[metric_cols].agg(["mean", "std"])
-    summary.columns = [f"{a}_{b}" for a, b in summary.columns]
-    summary = summary.reset_index()
+    summary = summarize(df)
     summary.to_csv(RESULTS_DIR / "ringkasan.csv", index=False)
 
     # Inflasi kinerja akibat duplikasi: selisih skenario A terhadap B (model tuned).

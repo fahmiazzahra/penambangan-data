@@ -1,0 +1,22 @@
+variabel,psi,status,contoh
+Age,0.012459103737282583,Stabil,Sampel acak dari data latih
+SystolicBP,0.010834396618757335,Stabil,Sampel acak dari data latih
+DiastolicBP,0.03261626015535986,Stabil,Sampel acak dari data latih
+BS,0.05256375074189368,Stabil,Sampel acak dari data latih
+BodyTemp,0.0016968416263156046,Stabil,Sampel acak dari data latih
+HeartRate,0.018162665701995758,Stabil,Sampel acak dari data latih
+Skor risiko tinggi,0.033308538740061004,Stabil,Sampel acak dari data latih
+Age,3.370679749826076,Bergeser,Hanya ibu usia 35 tahun ke atas
+SystolicBP,0.21498805748740896,Perlu diperhatikan,Hanya ibu usia 35 tahun ke atas
+DiastolicBP,0.22992743304020752,Perlu diperhatikan,Hanya ibu usia 35 tahun ke atas
+BS,0.17636502192505824,Perlu diperhatikan,Hanya ibu usia 35 tahun ke atas
+BodyTemp,0.10488304840456082,Perlu diperhatikan,Hanya ibu usia 35 tahun ke atas
+HeartRate,0.019797256268970883,Stabil,Hanya ibu usia 35 tahun ke atas
+Skor risiko tinggi,1.4508880514378721,Bergeser,Hanya ibu usia 35 tahun ke atas
+Age,0.010797664352614209,Stabil,"Alat ukur gula darah terbaca 1,5 mmol/L lebih tinggi"
+SystolicBP,0.020597157680054247,Stabil,"Alat ukur gula darah terbaca 1,5 mmol/L lebih tinggi"
+DiastolicBP,0.024475474443667104,Stabil,"Alat ukur gula darah terbaca 1,5 mmol/L lebih tinggi"
+BS,3.337100418007225,Bergeser,"Alat ukur gula darah terbaca 1,5 mmol/L lebih tinggi"
+BodyTemp,0.010914477650065483,Stabil,"Alat ukur gula darah terbaca 1,5 mmol/L lebih tinggi"
+HeartRate,0.015092360079023157,Stabil,"Alat ukur gula darah terbaca 1,5 mmol/L lebih tinggi"
+Skor risiko tinggi,1.4482461887176978,Bergeser,"Alat ukur gula darah terbaca 1,5 mmol/L lebih tinggi"

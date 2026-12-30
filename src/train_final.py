@@ -24,9 +24,10 @@ from sklearn.tree import export_text
 
 from .config import FEATURE_INFO, FEATURES, MODELS_DIR, RANDOM_STATE, RAW_CSV, RESULTS_DIR, TARGET
 from .data import build_scenarios
-from .models import build_models
+from .layanan import MODEL_CODES
+from .models import build_extra_models, build_models
 
-MODEL_CODES = ["NB-G", "NB-K", "DT", "KNN"]
+ALGORITMA_PROPOSAL = ["NB-G", "NB-K", "DT", "KNN"]
 
 
 def _jsonable(v):
@@ -38,10 +39,11 @@ def _jsonable(v):
 
 
 def nested_cv_summary() -> dict:
-    path = RESULTS_DIR / "ringkasan.csv"
-    if not path.exists():
+    paths = [RESULTS_DIR / f for f in ("ringkasan.csv", "ringkasan_tambahan.csv")]
+    paths = [p for p in paths if p.exists()]
+    if not paths:
         return {}
-    s = pd.read_csv(path)
+    s = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
     s = s[(s.skenario == "B") & (s.konfigurasi == "tuned")]
     cols = ["accuracy", "balanced_accuracy", "f1_macro", "recall_high", "recall_mid", "recall_low",
             "precision_high", "auc_ovr_macro"]
@@ -57,7 +59,7 @@ def choose_recommended(nested: dict, meta: dict) -> tuple[str, str]:
     1) ambil model dengan macro-F1 nested CV tertinggi pada skenario B;
     2) model lain yang selisih macro-F1-nya tidak signifikan (p Holm >= 0,05) ikut menjadi kandidat;
     3) dari kandidat, pilih recall kelas Risiko Tinggi tertinggi (kesalahan paling berbahaya)."""
-    tests_path = RESULTS_DIR / "uji_statistik.csv"
+    tests_path = RESULTS_DIR / "uji_statistik_enam_model.csv"
     if not nested or not tests_path.exists():
         best = max(meta["model"], key=lambda m: meta["model"][m]["skor_cv_grid_search_f1_macro"])
         return best, "skor grid search (nested CV belum dijalankan)"
@@ -86,7 +88,7 @@ def main():
     X = sd["data"][FEATURES].to_numpy(dtype=float)
     y = sd["data"][TARGET].to_numpy()
     groups = sd["groups"].to_numpy()
-    specs = build_models()
+    specs = build_models() | build_extra_models()
 
     nested = nested_cv_summary()
     meta = {
@@ -130,8 +132,11 @@ def main():
     best, reason = choose_recommended(nested, meta)
     meta["model_rekomendasi"] = best
     meta["dasar_rekomendasi"] = reason
+    # Aturan yang sama, tetapi hanya untuk algoritma yang diajukan di proposal.
+    utama = {m: nested[m] for m in ALGORITMA_PROPOSAL if m in nested}
+    meta["model_terbaik_proposal"] = choose_recommended(utama, meta)[0]
     (MODELS_DIR / "metadata.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
-    print("Model rekomendasi:", best)
+    print("Model rekomendasi:", best, "| terbaik dari algoritma di proposal:", meta["model_terbaik_proposal"])
 
 
 if __name__ == "__main__":

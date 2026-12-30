@@ -1,5 +1,5 @@
 {
-  "dibuat_pada": "2026-10-29T04:00:58+00:00",
+  "dibuat_pada": "2026-12-30T00:55:52+00:00",
   "dataset": {
     "file": "maternal_health_risk.csv",
     "sha256": "a1f7025719f84715096e0d1f95ae2e56b57809b9b15449e1836c96a7d976ae9b",
@@ -223,8 +223,94 @@
           "std": 0.0511
         }
       }
+    },
+    "RF": {
+      "nama": "Random Forest",
+      "parameter_terbaik": {
+        "clf__class_weight": "balanced",
+        "clf__max_depth": 4,
+        "clf__min_samples_leaf": 5
+      },
+      "skor_cv_grid_search_f1_macro": 0.6599,
+      "nested_cv_skenario_B": {
+        "accuracy": {
+          "mean": 0.7087,
+          "std": 0.0506
+        },
+        "balanced_accuracy": {
+          "mean": 0.6465,
+          "std": 0.0625
+        },
+        "f1_macro": {
+          "mean": 0.6346,
+          "std": 0.0696
+        },
+        "recall_high": {
+          "mean": 0.8065,
+          "std": 0.1229
+        },
+        "recall_mid": {
+          "mean": 0.2751,
+          "std": 0.1465
+        },
+        "recall_low": {
+          "mean": 0.8579,
+          "std": 0.0701
+        },
+        "precision_high": {
+          "mean": 0.7524,
+          "std": 0.1106
+        },
+        "auc_ovr_macro": {
+          "mean": 0.8042,
+          "std": 0.0424
+        }
+      }
+    },
+    "LR": {
+      "nama": "Logistic Regression",
+      "parameter_terbaik": {
+        "clf__C": 0.1,
+        "clf__class_weight": "balanced"
+      },
+      "skor_cv_grid_search_f1_macro": 0.5467,
+      "nested_cv_skenario_B": {
+        "accuracy": {
+          "mean": 0.598,
+          "std": 0.0739
+        },
+        "balanced_accuracy": {
+          "mean": 0.5464,
+          "std": 0.0763
+        },
+        "f1_macro": {
+          "mean": 0.544,
+          "std": 0.0747
+        },
+        "recall_high": {
+          "mean": 0.6324,
+          "std": 0.1574
+        },
+        "recall_mid": {
+          "mean": 0.2832,
+          "std": 0.142
+        },
+        "recall_low": {
+          "mean": 0.7237,
+          "std": 0.1229
+        },
+        "precision_high": {
+          "mean": 0.6741,
+          "std": 0.1346
+        },
+        "auc_ovr_macro": {
+          "mean": 0.76,
+          "std": 0.05
+        }
+      }
     }
   },
-  "model_rekomendasi": "DT",
-  "dasar_rekomendasi": "macro-F1 tertinggi pada skenario B adalah NB-K; kandidat yang tidak berbeda signifikan (p Holm >= 0,05): NB-K, DT, KNN; dipilih recall Risiko Tinggi tertinggi"
+  "model_rekomendasi": "RF",
+  "dasar_rekomendasi": "macro-F1 tertinggi pada skenario B adalah RF; kandidat yang tidak berbeda signifikan (p Holm >= 0,05): RF, DT, NB-K; dipilih recall Risiko Tinggi tertinggi",
+  "model_terbaik_proposal": "DT"
 }

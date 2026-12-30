@@ -1,0 +1,83 @@
+{
+  "model": "RF",
+  "kasus": [
+    {
+      "judul": "Risiko tinggi yang terdeteksi",
+      "baris": 161,
+      "aktual": "high risk",
+      "prediksi": "high risk",
+      "atribut": {
+        "Age": 25.0,
+        "SystolicBP": 140.0,
+        "DiastolicBP": 100.0,
+        "BS": 7.2,
+        "BodyTemp": 98.0,
+        "HeartRate": 80.0
+      },
+      "p_tinggi": 1.0,
+      "rata2_latar": 0.241665965621989,
+      "kontribusi": {
+        "Age": 0.022481718952171742,
+        "SystolicBP": 0.5082456032801349,
+        "DiastolicBP": 0.23590589167539328,
+        "BS": -0.017346930973188027,
+        "BodyTemp": -0.008977222346218196,
+        "HeartRate": 0.01802497378971725
+      },
+      "label_lain": []
+    },
+    {
+      "judul": "Alarm keliru",
+      "baris": 321,
+      "aktual": "low risk",
+      "prediksi": "high risk",
+      "atribut": {
+        "Age": 48.0,
+        "SystolicBP": 120.0,
+        "DiastolicBP": 80.0,
+        "BS": 11.0,
+        "BodyTemp": 98.0,
+        "HeartRate": 88.0
+      },
+      "p_tinggi": 0.7038880159310688,
+      "rata2_latar": 0.27148853516529337,
+      "kontribusi": {
+        "Age": 0.024047592205982495,
+        "SystolicBP": -0.03669172989610804,
+        "DiastolicBP": -0.004752319540038301,
+        "BS": 0.4205422389507916,
+        "BodyTemp": -0.013561325459669682,
+        "HeartRate": 0.0428150245048174
+      },
+      "label_lain": [
+        "high risk",
+        "mid risk"
+      ]
+    },
+    {
+      "judul": "Risiko tinggi yang terlewat",
+      "baris": 263,
+      "aktual": "high risk",
+      "prediksi": "low risk",
+      "atribut": {
+        "Age": 60.0,
+        "SystolicBP": 120.0,
+        "DiastolicBP": 80.0,
+        "BS": 7.8,
+        "BodyTemp": 98.0,
+        "HeartRate": 75.0
+      },
+      "p_tinggi": 0.0801433214903471,
+      "rata2_latar": 0.27428338917619394,
+      "kontribusi": {
+        "Age": -0.0005871228932324932,
+        "SystolicBP": -0.05494342441384763,
+        "DiastolicBP": -0.011699943229713534,
+        "BS": -0.07488820397514065,
+        "BodyTemp": -0.036367168212855835,
+        "HeartRate": -0.015654204961056697
+      },
+      "label_lain": []
+    }
+  ]
+}

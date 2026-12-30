@@ -11,6 +11,8 @@ from __future__ import annotations
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import CategoricalNB, GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
@@ -130,6 +132,34 @@ def build_models() -> dict[str, dict]:
                 "clf__n_neighbors": list(range(1, 30, 2)),
                 "clf__weights": ["uniform", "distance"],
                 "clf__p": [1, 2],
+            },
+        },
+    }
+
+
+def build_extra_models() -> dict[str, dict]:
+    """Dua pembanding tambahan untuk UAS. Dipisahkan dari build_models() supaya hasil
+    eksperimen utama (NB, DT, KNN sesuai proposal) tidak berubah."""
+    return {
+        "RF": {
+            "nama": "Random Forest",
+            "pipeline": Pipeline(
+                _base_steps() + [("clf", RandomForestClassifier(n_estimators=100, random_state=RANDOM_STATE))]
+            ),
+            "grid": {
+                "clf__max_depth": [4, 8, None],
+                "clf__min_samples_leaf": [1, 5],
+                "clf__class_weight": [None, "balanced"],
+            },
+        },
+        "LR": {
+            "nama": "Logistic Regression",
+            "pipeline": Pipeline(
+                _base_steps() + [("skala", StandardScaler()), ("clf", LogisticRegression(max_iter=2000))]
+            ),
+            "grid": {
+                "clf__C": [0.01, 0.1, 1.0, 10.0, 100.0],
+                "clf__class_weight": [None, "balanced"],
             },
         },
     }
