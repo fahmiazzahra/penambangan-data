@@ -7,6 +7,7 @@ keberhasilan no. 3 pada proposal).
 Jalankan dari folder proyek:  python tests/uji_aplikasi.py
 """
 import json
+import re
 import socket
 import sys
 import threading
@@ -65,12 +66,16 @@ def ni(at, label):
     return next(w for w in at.number_input if w.label == label)
 
 
-def alerts(at):
-    return [a.value for a in list(at.success) + list(at.warning) + list(at.error)]
+def html(at):
+    return [str(h.proto.body) for h in at.get("html")]
 
 
 def prediction_text(at):
-    return next((v for v in alerts(at) if v.startswith("**Prediksi:")), None)
+    """Kelas dan keyakinan di kartu hasil, misalnya 'Risiko Tinggi, keyakinan 93,6%'."""
+    kartu = next((h for h in html(at) if "data-prediksi=" in h), None)
+    if kartu is None:
+        return None
+    return f'{re.search(r'data-prediksi="([^"]+)"', kartu)[1]}, {re.search(r"keyakinan [0-9,]+%", kartu)[0]}'
 
 
 def set_patient(at, age, sbp, dbp, bs, temp_c, hr):
@@ -99,7 +104,7 @@ at = fresh()
 for code in ["DT", "NB-G", "NB-K", "KNN", "RF", "LR"]:
     at.selectbox[0].set_value(code).run()
     pred = prediction_text(at)
-    exp_ok = len(at.expander) >= 2 and not at.exception
+    exp_ok = len(at.expander) >= 2 and not at.exception and any("Menaikkan" in m.value for m in at.markdown)
     record("TC02-" + code, f"Input bawaan dengan algoritma {code}",
            "Prediksi, probabilitas, dan penjelasan tampil", bool(pred) and exp_ok, pred or "tidak ada prediksi")
 
@@ -303,6 +308,43 @@ for m in models.values():
     galat.append(abs(dasar + kontribusi.sum() - predict_one(m, x)[1]["high risk"]))
 record("TC17", "Jumlah kontribusi atribut pada enam model", "Rata-rata data latih + kontribusi = peluang Risiko Tinggi",
        max(galat) < 1e-9, f"selisih terbesar {max(galat):.1e}")
+
+# ---------------------------------------------------------------------------- TC18
+at = fresh()
+hasil = {}
+for judul in ("Profil rendah", "Profil sedang", "Profil tinggi"):
+    tombol(at, judul).click().run()
+    hasil[judul] = prediction_text(at) or ""
+acak_ok = True
+for _ in range(10):
+    tombol(at, "Acak dari dataset").click().run()
+    baris = [ni(at, k).value for k in ("Usia (tahun)", "Tekanan darah sistolik (mmHg)", "Tekanan darah diastolik (mmHg)", "Denyut jantung (bpm)")]
+    ada = (latih[["Age", "SystolicBP", "DiastolicBP", "HeartRate"]] == baris).all(axis=1).any()
+    acak_ok = acak_ok and not at.exception and bool(prediction_text(at)) and bool(ada)
+record("TC18", "Tombol profil cepat, lalu 10 kali Acak dari dataset", "Tiap profil memberi tingkat risiko yang sesuai; data acak berasal dari dataset",
+       all(judul.split()[1].capitalize() in teks for judul, teks in hasil.items()) and acak_ok, "; ".join(hasil.values()))
+
+# ---------------------------------------------------------------------------- TC19
+at = set_patient(fresh(), 35, 140, 90, 13.0, 36.7, 76)
+sebelum = prediction_text(at)
+at.button_group[0].set_value("mg/dL").run()
+gula_mg = ni(at, "Gula darah (mg/dL)").value
+at.button_group[0].set_value("mmol/L").run()
+gula_mmol = ni(at, "Gula darah (mmol/L)").value
+at.switch_page("views/model.py").run()
+at.switch_page("views/prediksi.py").run()
+record("TC19", "Mengganti satuan, lalu pindah halaman dan kembali", "Nilai ikut dikonversi dan data pasien tidak hilang",
+       (gula_mg, gula_mmol) == (234.0, 13.0) and prediction_text(at) == sebelum, f"{gula_mg:g} mg/dL, {gula_mmol:g} mmol/L")
+
+# ---------------------------------------------------------------------------- TC20
+at = fresh("views/model.py")
+skor = {}
+for kode in ("RF", "DT", "KNN"):
+    next(b for b in at.selectbox if b.label == "Algoritma").set_value(kode).run()
+    tombol(at, "Latih dan uji ulang").click().run()
+    skor[kode] = next((m.value for m in at.metric if m.label == "Macro-F1"), None) if not at.exception else None
+record("TC20", "Laboratorium parameter pada tiga algoritma", "Model dilatih ulang dan skornya tampil tanpa error",
+       all(v and 0.4 < float(v.replace(",", ".")) < 0.8 for v in skor.values()), ", ".join(f"{k}: {v}" for k, v in skor.items()))
 
 out = pd.DataFrame(results)
 out.to_csv(ROOT / "reports" / "results" / "uji_aplikasi.csv", index=False)

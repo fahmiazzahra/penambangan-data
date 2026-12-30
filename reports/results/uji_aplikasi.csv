@@ -1,17 +1,17 @@
 ID,Skenario,Hasil yang diharapkan,Status,Catatan
 TC01,Membuka keenam halaman aplikasi,Semua halaman tampil tanpa error,LULUS,views/beranda.py: ok; views/dataset.py: ok; views/model.py: ok; views/prediksi.py: ok; views/ai_studio.py: ok; views/tentang.py: ok
-TC02-DT,Input bawaan dengan algoritma DT,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,**Prediksi: Risiko Rendah** · Decision Tree · keyakinan 61%
-TC02-NB-G,Input bawaan dengan algoritma NB-G,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,**Prediksi: Risiko Rendah** · Naive Bayes (Gaussian) · keyakinan 85%
-TC02-NB-K,Input bawaan dengan algoritma NB-K,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,**Prediksi: Risiko Rendah** · Naive Bayes (Kategorikal) · keyakinan 86%
-TC02-KNN,Input bawaan dengan algoritma KNN,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,**Prediksi: Risiko Rendah** · K-Nearest Neighbor · keyakinan 69%
-TC02-RF,Input bawaan dengan algoritma RF,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,**Prediksi: Risiko Rendah** · Random Forest · keyakinan 53%
-TC02-LR,Input bawaan dengan algoritma LR,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,**Prediksi: Risiko Sedang** · Logistic Regression · keyakinan 42%
-TC03,"Pasien berisiko tinggi (35 th, 140/90, gula 13 mmol/L)",Prediksi Risiko Tinggi + catatan hipertensi,LULUS,**Prediksi: Risiko Tinggi** · Random Forest · keyakinan 94%
+TC02-DT,Input bawaan dengan algoritma DT,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,"Risiko Rendah, keyakinan 61,1%"
+TC02-NB-G,Input bawaan dengan algoritma NB-G,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,"Risiko Rendah, keyakinan 85,1%"
+TC02-NB-K,Input bawaan dengan algoritma NB-K,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,"Risiko Rendah, keyakinan 86,3%"
+TC02-KNN,Input bawaan dengan algoritma KNN,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,"Risiko Rendah, keyakinan 69,2%"
+TC02-RF,Input bawaan dengan algoritma RF,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,"Risiko Rendah, keyakinan 52,7%"
+TC02-LR,Input bawaan dengan algoritma LR,"Prediksi, probabilitas, dan penjelasan tampil",LULUS,"Risiko Sedang, keyakinan 42,4%"
+TC03,"Pasien berisiko tinggi (35 th, 140/90, gula 13 mmol/L)",Prediksi Risiko Tinggi + catatan hipertensi,LULUS,"Risiko Tinggi, keyakinan 93,6%"
 TC04,Sistolik (80) ≤ diastolik (90),"Pesan validasi muncul, prediksi tidak dibuat",LULUS,Tekanan sistolik harus lebih besar daripada diastolik. Periksa kembali input.
-TC05,"Konversi satuan: 234 mg/dL = 13 mmol/L dan 98,6 °F = 37 °C","Prediksi sama dan nilai terkirim 13,00 mmol/L",LULUS,**Prediksi: Risiko Tinggi** · Random Forest · keyakinan 95% | **Prediksi: Risiko Tinggi** · Random Forest · keyakinan 95%
+TC05,"Konversi satuan: 234 mg/dL = 13 mmol/L dan 98,6 °F = 37 °C","Prediksi sama dan nilai terkirim 13,00 mmol/L",LULUS,"Risiko Tinggi, keyakinan 94,7% | Risiko Tinggi, keyakinan 94,7%"
 TC06,"Gula darah 25 mmol/L (di atas data latih, maks 19)",Peringatan di luar rentang data latih,LULUS,
 TC07,"Unggah CSV 4 baris (2 valid, 2 tidak valid)","2 baris diprediksi, 2 baris dilewati dengan peringatan",LULUS,baris hasil = 2
-TC08,Waktu respons prediksi satu pasien,< 1 detik untuk setiap algoritma,LULUS,"NB-G: 1.3 ms, NB-K: 1.9 ms, DT: 0.8 ms, KNN: 4.5 ms, RF: 27.4 ms, LR: 1.1 ms"
+TC08,Waktu respons prediksi satu pasien,< 1 detik untuk setiap algoritma,LULUS,"NB-G: 0.3 ms, NB-K: 0.4 ms, DT: 0.2 ms, KNN: 1.2 ms, RF: 6.7 ms, LR: 0.3 ms"
 TC09,"CSV dari Excel berbahasa Indonesia (titik koma, desimal koma, °C, mg/dL)","Kolom, desimal, dan satuan dibaca benar; pasien berisiko tinggi berada di urutan pertama",LULUS,"gula [13.0, 7.5] mmol/L, suhu [97.7, 97.7] °F"
 TC10,"Suhu 36,7 diunggah dengan satuan °F","Baris ditolak, tidak diam-diam diganti median",LULUS,
 TC11,Pemantauan PSI pada satu contoh stabil dan dua contoh bergeser,"Contoh stabil tidak ditandai, usia dan gula darah yang digeser ditandai",LULUS,"jumlah bergeser: [0, 2, 2]"
@@ -21,3 +21,6 @@ TC14,Bertanya tentang prediksi terakhir di AI Studio,Jawaban memakai data pasien
 TC15,"AI Studio dengan layanan LLM tiruan: berhasil, lalu kuota habis","Jawaban LLM tampil; saat gagal, jawaban diganti ringkasan hasil beserta keterangannya",LULUS,
 TC16,"API prediksi: 50 data pada enam model, lalu lima permintaan yang salah",Peluang sama dengan model di aplikasi; permintaan salah ditolak dengan kode yang sesuai,LULUS,"kode [200, 200, 200, 400, 400, 400, 400, 405]"
 TC17,Jumlah kontribusi atribut pada enam model,Rata-rata data latih + kontribusi = peluang Risiko Tinggi,LULUS,selisih terbesar 3.3e-16
+TC18,"Tombol profil cepat, lalu 10 kali Acak dari dataset",Tiap profil memberi tingkat risiko yang sesuai; data acak berasal dari dataset,LULUS,"Risiko Rendah, keyakinan 59,4%; Risiko Sedang, keyakinan 61,5%; Risiko Tinggi, keyakinan 93,6%"
+TC19,"Mengganti satuan, lalu pindah halaman dan kembali",Nilai ikut dikonversi dan data pasien tidak hilang,LULUS,"234 mg/dL, 13 mmol/L"
+TC20,Laboratorium parameter pada tiga algoritma,Model dilatih ulang dan skornya tampil tanpa error,LULUS,"RF: 0,641, DT: 0,621, KNN: 0,588"

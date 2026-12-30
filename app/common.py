@@ -3,6 +3,7 @@ palet warna, dan penjelasan prediksi."""
 from __future__ import annotations
 
 import json
+from collections import Counter
 import sys
 from pathlib import Path
 
@@ -49,14 +50,15 @@ SCENARIO_LABEL = {
     "B": "B · Tanpa duplikat (usulan)",
     "C": "C · B tanpa label konflik",
 }
-RISK_STATUS = {
-    "low risk": {"warna": "green", "ikon": ":material/check_circle:"},
-    "mid risk": {"warna": "orange", "ikon": ":material/warning:"},
-    "high risk": {"warna": "red", "ikon": ":material/error:"},
-}
 
 
 # ----------------------------------------------------------------------------- tema & warna
+@alt.theme.register("aplikasi", enable=True)
+def _tema_grafik() -> alt.theme.ThemeConfig:
+    """Latar tembus pandang supaya grafik menyatu dengan kartu, dan nama di legenda tidak terpotong."""
+    return {"config": {"background": "transparent", "legend": {"labelLimit": 320, "offset": 10, "padding": 0}}}
+
+
 def is_dark() -> bool:
     try:
         return st.context.theme.type == "dark"
@@ -65,19 +67,22 @@ def is_dark() -> bool:
 
 
 def palette() -> dict:
-    """Palet tervalidasi (lolos uji buta warna) untuk mode terang dan gelap."""
+    """Warna untuk mode terang dan gelap. Ketiga warna di "risk", "scenario", dan "seri" sudah dihitung
+    tetap bisa dibedakan oleh orang buta warna dan cukup kontras dengan latarnya."""
     if is_dark():
         return {
-            "risk": {"low risk": "#184f95", "mid risk": "#3987e5", "high risk": "#9ec5f4"},
-            "scenario": {"A": "#3987e5", "B": "#d95926", "C": "#199e70"},
-            "seq": ["#1a1a19", "#104281", "#256abf", "#5598e7", "#9ec5f4"],
-            "div": ["#3987e5", "#383835", "#e66767"],
+            "risk": {"low risk": "#5fd0ca", "mid risk": "#f5b020", "high risk": "#e3496a"},
+            "scenario": {"A": "#7d8a96", "B": "#84d3e1", "C": "#ef7926"},
+            "seri": ["#84d3e1", "#ef7926", "#996fda"],
+            "seq": ["#1b2329", "#0f4a52", "#1d7681", "#4fb0bb", "#a9e2e8"],
+            "div": ["#5fc4cf", "#2a3238", "#f0705f"],
         }
     return {
-        "risk": {"low risk": "#86b6ef", "mid risk": "#2a78d6", "high risk": "#104281"},
-        "scenario": {"A": "#2a78d6", "B": "#eb6834", "C": "#1baf7a"},
-        "seq": ["#f4f8fd", "#cde2fb", "#86b6ef", "#3987e5", "#104281"],
-        "div": ["#256abf", "#f0efec", "#c23a3a"],
+        "risk": {"low risk": "#2f9490", "mid risk": "#c27a08", "high risk": "#96204a"},
+        "scenario": {"A": "#8a97a3", "B": "#0b6e78", "C": "#dd6b14"},
+        "seri": ["#0b8fb0", "#dd6b14", "#6c3270"],
+        "seq": ["#f3f8f8", "#cfe6e6", "#8cc3c4", "#3c9396", "#0a4f58"],
+        "div": ["#0b6e78", "#f1efeb", "#b3261e"],
     }
 
 
@@ -222,6 +227,28 @@ def explain_tree(model, x: np.ndarray) -> list[str]:
         sign = "≤" if val <= thr else ">"
         steps.append(f"{feature_label(FEATURES[f])} = **{angka_ringkas(val)}** {sign} {angka(thr, 2)}")
     return steps
+
+
+def aturan_hutan(model, x: np.ndarray, n: int = 5) -> list[tuple[str, int]]:
+    """Aturan yang paling sering dilewati data ini di seluruh pohon Random Forest, beserta jumlah pohonnya."""
+    xt = model[:-1].transform(x.reshape(1, -1)).astype(np.float32)
+    hitung = Counter()
+    for pohon in model.named_steps["clf"].estimators_:
+        t, dilewati = pohon.tree_, set()
+        for node in pohon.decision_path(xt).indices:
+            if t.children_left[node] != t.children_right[node]:
+                f, batas = t.feature[node], t.threshold[node]
+                dilewati.add((f, "≤" if xt[0, f] <= batas else ">", round(float(batas), 2)))
+        hitung.update(dilewati)
+    return [(f"{FEATURE_INFO[FEATURES[f]]['nama']} {tanda} {angka_ringkas(b)}", jml) for (f, tanda, b), jml in hitung.most_common(n)]
+
+
+def kasus_serupa(x: np.ndarray, k: int = 25) -> pd.DataFrame:
+    """Baris data unik yang paling mirip dengan x (jarak Euclidean setelah setiap atribut distandardisasi)."""
+    d = load_training_df().reset_index(drop=True)
+    nilai = d[FEATURES].to_numpy(dtype=float)
+    jarak = np.sqrt((((nilai - x) / nilai.std(axis=0)) ** 2).sum(axis=1))
+    return d.assign(jarak=jarak).nsmallest(k, "jarak", keep="first")
 
 
 def explain_gaussian_nb(model, x: np.ndarray) -> pd.DataFrame:

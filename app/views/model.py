@@ -4,15 +4,21 @@ import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
+from sklearn.base import clone
+from sklearn.metrics import f1_score
+from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.preprocessing import StandardScaler
 
 from common import (
     CLASS_LABEL_ID,
     CLASS_ORDER,
+    FEATURES,
     MODEL_CODES,
     MODEL_LABEL,
     NAMA_PENDEK,
     ROOT,
     SCENARIO_LABEL,
+    TARGET,
     angka,
     feature_label,
     grafik_kontribusi,
@@ -23,8 +29,10 @@ from common import (
     palette,
     tabel,
 )
-
-st.title("Model")
+from gaya import judul_kartu, kepala, legenda, pil
+from src.config import RANDOM_STATE
+from src.data import build_scenarios
+from src.models import build_extra_models, build_models
 
 res = load_results()
 summ, folds = res["ringkasan"], res["per_fold"]
@@ -46,36 +54,72 @@ METRICS = {
     "auc_ovr_macro": "ROC-AUC (OvR, macro)",
 }
 
-st.caption(
-    "Naive Bayes, Decision Tree, dan KNN adalah algoritma utama sesuai proposal. Random Forest dan Logistic Regression "
-    "ditambahkan sebagai pembanding dengan cara evaluasi yang sama. "
-    f"Cara evaluasi: {meta_exp.get('repeats', 10)}×{meta_exp.get('outer_folds', 10)} repeated stratified (group) "
-    f"k-fold; tuning hyperparameter dengan grid search {meta_exp.get('inner_folds', 5)}-fold di dalam setiap "
-    "fold latih (nested CV). Nilai = rata-rata ± simpangan baku dari seluruh fold uji."
-)
-
 tuned = summ[(summ.konfigurasi == "tuned") | (summ.model == "BASELINE")]
 best = load_metadata()["model_rekomendasi"]
+PROPOSAL = ("NB-G", "NB-K", "DT", "KNN")
+
+skor_b = tuned[(tuned.skenario == "B") & (tuned.model != "BASELINE")].set_index("model").sort_values("f1_macro_mean", ascending=False)
+peringkat = [best, *[m for m in skor_b.index if m != best]]
+kepala("Model", "Enam model, satu cara pengujian",
+       "Naive Bayes, Decision Tree, dan KNN adalah algoritma utama sesuai proposal. Random Forest dan Logistic Regression "
+       "ditambahkan sebagai pembanding. Semuanya diuji 100 kali pada data yang tidak dipakai untuk melatih.")
+st.html('<div class="peringkat">' + "".join(
+    f'<div class="{"juara" if m == best else ""}"><div class="atas"><div><b>{MODEL_LABEL[m]}</b>'
+    f'<small>{"Algoritma proposal" if m in PROPOSAL else "Pembanding untuk UAS"}</small></div>'
+    f'<span class="lencana">{"Dipilih" if m == best else f"Peringkat {n}"}</span></div>'
+    f'<div class="skor">{angka(skor_b.f1_macro_mean[m])} <small>macro-F1</small></div>'
+    f'<div class="tiga"><div><b>{angka(skor_b.recall_high_mean[m])}</b><small>recall tinggi</small></div>'
+    f'<div><b>{angka(skor_b.accuracy_mean[m])}</b><small>akurasi</small></div>'
+    f'<div><b>{angka(skor_b.waktu_latih_ms_mean[m], 0 if skor_b.waktu_latih_ms_mean[m] >= 10 else 1)} ms</b><small>waktu latih</small></div></div></div>'
+    for n, m in enumerate(peringkat, 1)) + "</div>")
+u = res["uji"]
+u = u[(u.skenario == "B") & (u.metrik == "f1_macro") & ~u["signifikan_0.05"] & ((u.model_1 == best) | (u.model_2 == best))]
+setara = [m for m in peringkat if m != best and m in set(u.model_1) | set(u.model_2)]
+pil([f"{load_metadata()['dataset']['n_latih']} baris unik", f"Nested cross-validation {meta_exp.get('repeats', 10)}×{meta_exp.get('outer_folds', 10)}",
+     f"Tuning grid search {meta_exp.get('inner_folds', 5)}-fold", f"Seed {RANDOM_STATE}"])
+if setara:
+    st.caption(f"Macro-F1 {MODEL_LABEL[best]} belum berbeda secara signifikan dari " + " dan ".join(MODEL_LABEL[m] for m in setara)
+               + ". Dari model yang setara itu dipilih yang recall Risiko Tingginya paling besar.")
 
 
 def tab_perbandingan():
     # ----------------------------------------------------------------------------- ringkasan utama
-    b = tuned[(tuned.skenario == "B") & (tuned.model != "BASELINE")].set_index("model")
     a = tuned[tuned.skenario == "A"].set_index("model")
     overlap = meta_exp.get("baris_uji_dengan_salinan_di_data_latih", {})
-    infl = (a.f1_macro_mean - b.f1_macro_mean).drop("BASELINE", errors="ignore")
-    row1, row2 = st.columns(2), st.columns(2)
-    row1[0].metric("Model rekomendasi (skenario B)", MODEL_LABEL[best], border=True,
-                   help="Macro-F1 tertinggi; bila selisih antarmodel tidak signifikan, dipilih recall Risiko Tinggi tertinggi.")
-    row1[1].metric("Macro-F1 model rekomendasi", f"{angka(b.loc[best, 'f1_macro_mean'])} ± {angka(b.loc[best, 'f1_macro_std'])}",
-                   f"recall Risiko Tinggi {angka(b.loc[best, 'recall_high_mean'])}", delta_color="off", delta_arrow="off",
-                   border=True)
-    row2[0].metric("Kenaikan semu macro-F1 terbesar (A − B)", angka(infl.max(), 3, True), MODEL_LABEL[infl.idxmax()],
-                   delta_color="off", delta_arrow="off", border=True)
+    infl = (a.f1_macro_mean - skor_b.f1_macro_mean).drop("BASELINE", errors="ignore")
+    c1, c2 = st.columns([1.25, 1])
+    with c1.container(key="kartu_metrik", height="stretch"):
+        judul_kartu("Perbandingan metrik antarmodel", "Rata-rata pada data tanpa duplikat (Skenario B)")
+        ukuran = {"f1_macro": "Macro-F1", "recall_high": "Recall Risiko Tinggi", "accuracy": "Akurasi"}
+        d = pd.concat([pd.DataFrame({"Model": [MODEL_LABEL[m] for m in peringkat], "Ukuran": n, "nilai": [skor_b.loc[m, f"{k}_mean"] for m in peringkat]})
+                       for k, n in ukuran.items()])
+        d["teks"] = d.nilai.map(angka)
+        legenda([("■", w, n) for w, n in zip(pal["seri"], ukuran.values())])
+        st.altair_chart(alt.Chart(d).mark_bar(cornerRadiusEnd=3, size=9).encode(
+            y=alt.Y("Model:N", sort=[MODEL_LABEL[m] for m in peringkat], title=None, scale=alt.Scale(paddingInner=0.25), axis=alt.Axis(labelLimit=170, labelOverlap=False)),
+            yOffset=alt.YOffset("Ukuran:N", sort=list(ukuran.values())),
+            x=alt.X("nilai:Q", title=None, scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(labelExpr="replace(format(datum.value, '.1f'), '.', ',')")),
+            color=alt.Color("Ukuran:N", sort=list(ukuran.values()), scale=alt.Scale(domain=list(ukuran.values()), range=pal["seri"]), legend=None),
+            tooltip=["Model", "Ukuran", alt.Tooltip("teks:N", title="Nilai")]).properties(height=330), width="stretch")
+    with c2.container(key="kartu_kelas", height="stretch"):
+        judul_kartu("Metrik per kelas", "Presisi, recall, dan F1 tiap tingkat risiko")
+        kode = st.selectbox("Model", peringkat, format_func=MODEL_LABEL.get, key="model_kelas")
+        f = folds[(folds.skenario == "B") & (folds.konfigurasi == "tuned") & (folds.model == kode)]
+        jumlah = load_metadata()["dataset"]["distribusi_kelas"]
+        st.dataframe(tabel(pd.DataFrame([
+            {"Kelas": CLASS_LABEL_ID[k], "Presisi": f[f"precision_{k.split()[0]}"].mean(), "Recall": f[f"recall_{k.split()[0]}"].mean(),
+             "F1": f[f"f1_{k.split()[0]}"].mean(), "Ibu": jumlah[k]} for k in CLASS_ORDER])), hide_index=True)
+        st.html('<div class="catatan">Risiko Sedang paling sulit dikenali semua model, karena nilai pemeriksaannya banyak yang mirip dengan '
+                "Risiko Rendah. Karena itu akurasi saja tidak cukup untuk menilai model.</div>")
+
+    st.subheader("Pengaruh data duplikat")
+    row = st.columns(2)
+    row[0].metric("Kenaikan semu macro-F1 terbesar (A − B)", angka(infl.max(), 3, True), MODEL_LABEL[infl.idxmax()],
+                  delta_color="off", delta_arrow="off", border=True)
     if "A" in overlap:
-        row2[1].metric("Baris uji A yang punya salinan di data latih", f"{angka(overlap['A']['rata2_persen'], 1)}%",
-                       f"Skenario B: {angka(overlap.get('B', {}).get('rata2_persen', 0), 1)}%", delta_color="off",
-                       delta_arrow="off", border=True)
+        row[1].metric("Baris uji A yang punya salinan di data latih", f"{angka(overlap['A']['rata2_persen'], 1)}%",
+                      f"Skenario B: {angka(overlap.get('B', {}).get('rata2_persen', 0), 1)}%", delta_color="off",
+                      delta_arrow="off", border=True)
 
     # ----------------------------------------------------------------------------- perbandingan skenario
     st.subheader("Perbandingan skenario")
@@ -251,7 +295,7 @@ def tab_ambang():
         d = kurva[kurva.model.isin(pilih)].assign(Algoritma=lambda t: t.model.map(MODEL_LABEL))
         # Warna mengikuti urutan pilihan; pola garis membedakan model tanpa bergantung pada warna.
         nama = [MODEL_LABEL[m] for m in pilih]
-        warna = alt.Color("Algoritma:N", sort=nama, scale=alt.Scale(domain=nama, range=list(pal["scenario"].values())[:len(nama)]),
+        warna = alt.Color("Algoritma:N", sort=nama, scale=alt.Scale(domain=nama, range=pal["seri"][:len(nama)]),
                           legend=alt.Legend(title=None, orient="top", direction="vertical"))
         pola = alt.StrokeDash("Algoritma:N", sort=nama, scale=alt.Scale(domain=nama, range=[[1, 0], [6, 3], [2, 2]][:len(nama)]), legend=None)
         koma = "replace(format(datum.value, '.1f'), '.', ',')"
@@ -305,7 +349,7 @@ def tab_ambang():
     dasar = alt.Chart(panjang).encode(
         x=alt.X("kapasitas:Q", title="Kapasitas tindak lanjut per 100 ibu", scale=alt.Scale(domain=[8, 62]), axis=alt.Axis(values=list(garis.kapasitas))),
         y=alt.Y("nilai:Q", title="Persen", scale=alt.Scale(domain=[0, 100])),
-        color=alt.Color("Ukuran:N", sort=ukuran, scale=alt.Scale(domain=ukuran, range=list(pal["scenario"].values())),
+        color=alt.Color("Ukuran:N", sort=ukuran, scale=alt.Scale(domain=ukuran, range=pal["seri"]),
                         legend=alt.Legend(title=None, orient="top", direction="vertical")),
         tooltip=["Ukuran", alt.Tooltip("kapasitas:Q", title="Kapasitas"), alt.Tooltip("teks:N", title="Nilai")])
     tegak = alt.Chart(pd.DataFrame({"kapasitas": [kap]})).mark_rule(color="#898781", strokeDash=[4, 4]).encode(x="kapasitas:Q")
@@ -356,7 +400,7 @@ def tab_penjelasan():
         "(nilai Shapley, dihitung eksak dari 64 kombinasi atribut)."
     )
     for kasus in lokal["kasus"]:
-        with st.container(border=True):
+        with st.container(key=f"kartu_kasus_{kasus['baris']}"):
             st.markdown(f"**{kasus['judul']}** (baris {kasus['baris']} pada data unik)")
             st.markdown(
                 f"Label sebenarnya **{CLASS_LABEL_ID[kasus['aktual']]}**, prediksi **{CLASS_LABEL_ID[kasus['prediksi']]}**. Peluang Risiko "
@@ -417,9 +461,71 @@ def tab_kelompok():
     )
 
 
+# ============================================================================= laboratorium
+LANGKAH = [
+    ("Pemuatan data", "1.014 baris dibaca, lalu diperiksa nilai kosong, nilai tidak wajar, dan duplikatnya."),
+    ("Pembersihan", "562 duplikat persis dihapus. Baris dengan nilai sama tetapi label berbeda dikunci dalam satu grup."),
+    ("Pelatihan enam model", "Tuning dijalankan hanya di data latih pada setiap fold, sehingga data uji tidak ikut memengaruhi."),
+    ("Evaluasi", "Macro-F1, recall tiap kelas, rentang kepercayaan, uji signifikansi, dan ambang sesuai kapasitas bidan."),
+    ("Penyajian", "Model terpilih dipakai di halaman Prediksi dan API. AI Studio menjelaskan hasilnya."),
+]
+
+
+@st.cache_data(max_entries=60, show_spinner=False)
+def latih_ulang(kode: str, parameter: tuple, n_fold: int, seed: int) -> pd.DataFrame:
+    """Satu kali stratified group k-fold pada data tanpa duplikat, dengan parameter pilihan pengguna."""
+    b = build_scenarios()["B"]
+    X, y, grup = b["data"][FEATURES].to_numpy(dtype=float), b["data"][TARGET].to_numpy(), b["groups"].to_numpy()
+    atur = {k: StandardScaler() if v == "StandardScaler" else v for k, v in parameter}
+    pipa = (build_models() | build_extra_models())[kode]["pipeline"].set_params(**atur)
+    skor = []
+    for latih, uji in StratifiedGroupKFold(n_fold, shuffle=True, random_state=seed).split(X, y, grup):
+        tebak = clone(pipa).fit(X[latih], y[latih]).predict(X[uji])
+        skor.append({"f1_macro": f1_score(y[uji], tebak, average="macro", zero_division=0), "recall_high": (tebak[y[uji] == "high risk"] == "high risk").mean(),
+                     "accuracy": (tebak == y[uji]).mean()})
+    return pd.DataFrame(skor)
+
+
+def tab_lab():
+    c1, c2 = st.columns([1.15, 1])
+    with c1.container(key="kartu_lab", height="stretch"):
+        judul_kartu("Laboratorium parameter", "Ubah pengaturan model, lalu latih dan uji ulang.", "science")
+        kode = st.selectbox("Algoritma", ["RF", "DT", "KNN"], format_func=MODEL_LABEL.get, key="lab_model")
+        seimbang = ("clf__class_weight", "balanced")
+        if kode == "RF":
+            pohon = st.slider("Jumlah pohon", 10, 200, 100, 10)
+            dalam = st.slider("Kedalaman maksimum pohon", 2, 15, 4, key="lab_dalam_rf")
+            parameter = (("clf__n_estimators", pohon), ("clf__max_depth", dalam), ("clf__min_samples_leaf", 5), seimbang)
+        elif kode == "DT":
+            dalam = st.slider("Kedalaman maksimum pohon", 2, 15, 6, key="lab_dalam_dt")
+            daun = st.slider("Data minimum di setiap daun", 1, 20, 5)
+            parameter = (("clf__criterion", "entropy"), ("clf__max_depth", dalam), ("clf__min_samples_leaf", daun), seimbang)
+        else:
+            tetangga = st.slider("Jumlah tetangga (k)", 1, 31, 13, 2)
+            parameter = (("skala", "StandardScaler"), ("clf__n_neighbors", tetangga), ("clf__p", 1))
+        k1, k2 = st.columns(2)
+        n_fold = k1.slider("Jumlah fold", 3, 10, 5, help="Data dibagi menjadi sejumlah fold ini. Tiap fold bergantian menjadi data uji.")
+        seed = k2.slider("Seed acak", 0, 100, RANDOM_STATE)
+        if st.button("Latih dan uji ulang", type="primary", icon=":material/refresh:", width="stretch"):
+            with st.spinner("Melatih model..."):
+                st.session_state["hasil_lab"] = (MODEL_LABEL[kode], n_fold, kode, latih_ulang(kode, parameter, n_fold, seed))
+        if "hasil_lab" in st.session_state:
+            nama, fold, kode_hasil, skor = st.session_state["hasil_lab"]
+            st.markdown(f"**Hasil {nama}, {fold} fold**")
+            for kolom, (k, label) in zip(st.columns(3), (("f1_macro", "Macro-F1"), ("recall_high", "Recall tinggi"), ("accuracy", "Akurasi"))):
+                kolom.metric(label, angka(skor[k].mean()), f"resmi {angka(skor_b.loc[kode_hasil, f'{k}_mean'])}",
+                             delta_color="off", delta_arrow="off")
+            st.caption("Hasil resmi adalah rata-rata 100 pengujian di atas. Angka percobaan ini hanya dari satu kali pembagian data, "
+                       "jadi wajar kalau naik turun, dan **tidak** mengubah model yang dipakai aplikasi.")
+    with c2.container(key="kartu_alur", height="stretch"):
+        judul_kartu("Alur data mining", "Lima tahap dari data mentah sampai aplikasi ini.", "account_tree")
+        st.html('<div class="langkah">' + "".join(f"<div><span>{n}</span><div><b>{a}</b><p>{t}</p></div></div>" for n, (a, t) in enumerate(LANGKAH, 1)) + "</div>")
+
+
 for wadah, isi_tab in zip(
-    st.tabs(["Perbandingan", "Kurva dan ambang", "Penjelasan model", "Alarm keliru per kelompok"]),
-    [tab_perbandingan, tab_ambang, tab_penjelasan, tab_kelompok],
+    st.tabs([":material/leaderboard: Perbandingan", ":material/tune: Kurva dan ambang", ":material/psychology: Penjelasan model",
+             ":material/groups: Alarm keliru per kelompok", ":material/science: Laboratorium"]),
+    [tab_perbandingan, tab_ambang, tab_penjelasan, tab_kelompok, tab_lab],
 ):
     with wadah:
         isi_tab()

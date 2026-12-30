@@ -18,13 +18,7 @@ from common import (
     palette,
     tabel,
 )
-
-st.title("Dataset")
-st.caption(
-    "Dataset *Maternal Health Risk* (Ahmed, 2020; UCI Machine Learning Repository, CC BY 4.0): "
-    "data pemeriksaan ibu hamil dari rumah sakit, klinik komunitas, dan layanan kesehatan ibu "
-    "di pedesaan Bangladesh yang dikumpulkan melalui sistem pemantauan berbasis IoT."
-)
+from gaya import KUNCI, judul_kartu, kartu_angka, kepala, komposisi, legenda
 
 raw = load_raw_df()
 dedup = raw.drop_duplicates()
@@ -32,15 +26,82 @@ res = load_results()
 prof = res["profil"] or {}
 pal = palette()
 
-row1, row2 = st.columns(2), st.columns(2)
-row1[0].metric("Baris data mentah", f"{len(raw):,}".replace(",", "."), border=True)
-row1[1].metric("Duplikat persis", f"{raw.duplicated().sum()}",
-               f"{angka(100 * raw.duplicated().mean(), 1)}% dari data", delta_color="off", delta_arrow="off", border=True)
-row2[0].metric("Baris unik", f"{len(dedup)}", border=True)
-row2[1].metric("Atribut identik, label berbeda", f"{prof.get('n_vektor_konflik', '–')} kombinasi",
-               f"{prof.get('n_baris_unik_konflik', '–')} baris unik", delta_color="off", delta_arrow="off",
-               border=True)
+unik = dedup[TARGET].value_counts()
+kepala("Dataset", f"Mengenal data {angka(len(raw), 0)} pemeriksaan ibu hamil",
+       "Dataset Maternal Health Risk (UCI) berisi hasil pemeriksaan ibu hamil dari rumah sakit, klinik komunitas, dan layanan "
+       "kesehatan ibu di pedesaan Bangladesh, dikumpulkan melalui sistem pemantauan berbasis IoT.")
+kartu_angka([
+    (angka(len(raw), 0), "baris data mentah", "database", "utama"),
+    (angka(raw.duplicated().sum(), 0), f"duplikat persis, {angka(100 * raw.duplicated().mean(), 1)}% dari data", "content_copy", "sedang"),
+    (angka(len(dedup), 0), "baris unik yang dipakai melatih model", "filter_alt", "utama"),
+    (angka(unik["high risk"], 0), f"ibu berisiko tinggi, {angka(100 * unik['high risk'] / len(dedup), 1)}% dari baris unik", "monitor_heart", "tinggi"),
+])
 order = [CLASS_LABEL_ID[c] for c in CLASS_ORDER]
+
+
+def grafik_komposisi():
+    judul_kartu("Komposisi tingkat risiko", f"{len(dedup)} baris unik")
+    c1, c2 = st.columns([1, 1.15], vertical_alignment="center")
+    d = pd.DataFrame({"kode": CLASS_ORDER, "Kelas": order, "jumlah": [int(unik[k]) for k in CLASS_ORDER], "urutan": range(3)})
+    d["teks"] = (100 * d.jumlah / d.jumlah.sum()).map(lambda v: angka(v, 1) + "%")
+    donat = alt.Chart(d).mark_arc(innerRadius=52, outerRadius=88, padAngle=0.03, cornerRadius=4).encode(
+        theta="jumlah:Q", order="urutan:Q",
+        color=alt.Color("kode:N", scale=alt.Scale(domain=CLASS_ORDER, range=[pal["risk"][k] for k in CLASS_ORDER]), legend=None),
+        tooltip=["Kelas", alt.Tooltip("jumlah:Q", title="Jumlah"), alt.Tooltip("teks:N", title="Proporsi")])
+    c1.altair_chart(donat.properties(height=200), width="stretch")
+    c2.html(komposisi([(KUNCI[k], CLASS_LABEL_ID[k], 100 * unik[k] / len(dedup), f"{unik[k]} ibu") for k in CLASS_ORDER]))
+
+
+KELOMPOK_USIA = {"10–19": (10, 19), "20–24": (20, 24), "25–34": (25, 34), "35–49": (35, 49), "50–70": (50, 70)}
+
+
+def kelompok_usia() -> pd.Series:
+    return pd.cut(dedup.Age, [9, *(b for _, b in KELOMPOK_USIA.values())], labels=list(KELOMPOK_USIA))
+
+
+def grafik_usia():
+    judul_kartu("Usia dan tingkat risiko", "Jumlah ibu di tiap kelompok usia (tahun)")
+    legenda([("■", f"var(--{KUNCI[k]})", CLASS_LABEL_ID[k]) for k in CLASS_ORDER])
+    d = dedup.assign(usia=kelompok_usia().astype(str)).groupby(["usia", TARGET]).size().rename("jumlah").reset_index()
+    d["Kelas"], d["urutan"] = d[TARGET].map(CLASS_LABEL_ID), d[TARGET].map(CLASS_ORDER.index)
+    st.altair_chart(alt.Chart(d).mark_bar(size=38).encode(
+        x=alt.X("usia:N", sort=list(KELOMPOK_USIA), title=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("jumlah:Q", title="Jumlah ibu"), order="urutan:Q",
+        color=alt.Color("Kelas:N", sort=order, scale=alt.Scale(domain=order, range=[pal["risk"][k] for k in CLASS_ORDER]), legend=None),
+        tooltip=[alt.Tooltip("usia:N", title="Usia"), "Kelas", alt.Tooltip("jumlah:Q", title="Jumlah")],
+    ).properties(height=250), width="stretch")
+
+
+def grafik_gula_sistolik():
+    judul_kartu("Peta gula darah dan tekanan darah", "Setiap titik adalah satu ibu; titik gelap berarti bertumpuk")
+    legenda([(t, f"var(--{KUNCI[k]})", CLASS_LABEL_ID[k]) for t, k in zip("●■▲", CLASS_ORDER)])
+    d = dedup.assign(Kelas=dedup[TARGET].map(CLASS_LABEL_ID))
+    koma = "replace(format(datum.value, '~g'), '.', ',')"
+    st.altair_chart(alt.Chart(d).mark_point(size=65, filled=True, opacity=0.55).encode(
+        x=alt.X("BS:Q", title=feature_label("BS"), scale=alt.Scale(zero=False), axis=alt.Axis(labelExpr=koma)),
+        y=alt.Y("SystolicBP:Q", title="Sistolik (mmHg)", scale=alt.Scale(zero=False)),
+        color=alt.Color("Kelas:N", sort=order, scale=alt.Scale(domain=order, range=[pal["risk"][k] for k in CLASS_ORDER]), legend=None),
+        shape=alt.Shape("Kelas:N", sort=order, scale=alt.Scale(domain=order, range=["circle", "square", "triangle-up"]), legend=None),
+        tooltip=["Kelas", alt.Tooltip("Age:Q", title="Usia"), alt.Tooltip("SystolicBP:Q", title="Sistolik"), alt.Tooltip("BS:Q", title="Gula darah")],
+    ).properties(height=290), width="stretch")
+
+
+def temuan_penting():
+    judul_kartu("Temuan penting", ikon="lightbulb")
+    tinggi = dedup[TARGET].eq("high risk")
+    def persen(syarat): return angka(100 * tinggi[syarat].mean(), 1), int(syarat.sum())
+    gula, n_gula = persen(dedup.BS >= 11)
+    biasa, _ = persen(dedup.BS < 11)
+    tensi, n_tensi = persen((dedup.SystolicBP >= 140) | (dedup.DiastolicBP >= 90))
+    normal, _ = persen((dedup.SystolicBP < 140) & (dedup.DiastolicBP < 90))
+    tua, n_tua = persen(dedup.Age >= 35)
+    muda, _ = persen(dedup.Age < 35)
+    st.html(f"""<ul class="daftar">
+<li>Dari {n_gula} ibu dengan gula darah <b>11 mmol/L ke atas</b>, <b>{gula}%</b> berisiko tinggi. Di bawah itu hanya {biasa}%.</li>
+<li>Dari {n_tensi} ibu dengan tekanan darah <b>140/90 mmHg ke atas</b>, <b>{tensi}%</b> berisiko tinggi, dibanding {normal}% pada ibu lainnya.</li>
+<li>Pada {n_tua} ibu <b>35 tahun ke atas</b>, <b>{tua}%</b> berisiko tinggi, dibanding {muda}% pada ibu yang lebih muda.</li>
+<li>Ada <b>{prof["n_vektor_konflik"]} kombinasi</b> nilai yang sama persis tetapi labelnya berbeda, sehingga tidak ada model yang bisa benar 100%.</li>
+</ul>""")
 
 
 def tab_mutu():
@@ -102,6 +163,17 @@ def tab_mutu():
 
 
 def tab_eksplorasi():
+    c1, c2 = st.columns(2)
+    with c1.container(key="kartu_komposisi", height="stretch"):
+        grafik_komposisi()
+    with c2.container(key="kartu_usia", height="stretch"):
+        grafik_usia()
+    c1, c2 = st.columns([1.35, 1])
+    with c1.container(key="kartu_peta", height="stretch"):
+        grafik_gula_sistolik()
+    with c2.container(key="kartu_temuan", height="stretch"):
+        temuan_penting()
+
     st.subheader("Distribusi kelas: sebelum dan sesudah duplikat dihapus")
     dist = pd.concat(
         [
@@ -142,7 +214,7 @@ def tab_eksplorasi():
     d["kelas"] = d[TARGET].map(CLASS_LABEL_ID)
     box = (
         alt.Chart(d)
-        .mark_boxplot(size=40, extent=1.5, median={"color": "white"}, rule={"color": "#898781"},
+        .mark_boxplot(size=40, extent=1.5, median={"color": "#10161a" if is_dark() else "white"}, rule={"color": "#898781"},
                       ticks={"color": "#898781", "size": 20}, outliers={"color": "#898781"})
         .encode(
             x=alt.X("kelas:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)),
@@ -206,7 +278,7 @@ def tab_segmentasi():
     warna = alt.Scale(domain=order, range=[pal["risk"][c] for c in CLASS_ORDER])
     batang = (
         alt.Chart(susun)
-        .mark_bar(size=24, stroke="white" if not is_dark() else "#0e1117", strokeWidth=2)
+        .mark_bar(size=24, stroke="white" if not is_dark() else "#10161a", strokeWidth=2)
         .encode(
             y=alt.Y("Segmen:N", title=None, axis=alt.Axis(labelOverlap=False)),
             x=alt.X("persen:Q", title="Persen anggota segmen", scale=alt.Scale(domain=[0, 100])),
@@ -259,7 +331,11 @@ def tab_data():
 
 
 for tab, isi in zip(
-    st.tabs(["Mutu data", "Eksplorasi", "Segmentasi", "Data mentah"]), [tab_mutu, tab_eksplorasi, tab_segmentasi, tab_data]
+    st.tabs([":material/bar_chart: Eksplorasi", ":material/fact_check: Mutu data", ":material/groups: Segmentasi", ":material/table: Data mentah"]),
+    [tab_eksplorasi, tab_mutu, tab_segmentasi, tab_data],
 ):
     with tab:
         isi()
+
+st.caption("Sumber: Ahmed, M. (2020). *Maternal Health Risk* [Dataset]. UCI Machine Learning Repository. "
+           "[doi.org/10.24432/C5DP5D](https://doi.org/10.24432/C5DP5D). Lisensi CC BY 4.0.")

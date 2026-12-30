@@ -1,5 +1,26 @@
+# Terang dan gelap diatur terpisah supaya aplikasi tetap mengikuti mode perangkat pengguna.
 [theme.light]
-primaryColor = "#2a78d6"
+primaryColor = "#0b6e78"
+backgroundColor = "#faf8f5"
+secondaryBackgroundColor = "#f0eeea"
+textColor = "#22303a"
+borderColor = "#e4e0d9"
+font = "Plus Jakarta Sans, sans-serif"
+headingFont = "Lora, Georgia, serif"
+headingFontWeights = 600
+headingFontSizes = ["2.5rem", "1.9rem", "1.35rem"]
+baseRadius = "0.75rem"
+buttonRadius = "full"
 
 [theme.dark]
-primaryColor = "#3987e5"
+primaryColor = "#5fc4cf"
+backgroundColor = "#10161a"
+secondaryBackgroundColor = "#1d252b"
+textColor = "#e9eef0"
+borderColor = "#2c363d"
+font = "Plus Jakarta Sans, sans-serif"
+headingFont = "Lora, Georgia, serif"
+headingFontWeights = 600
+headingFontSizes = ["2.5rem", "1.9rem", "1.35rem"]
+baseRadius = "0.75rem"
+buttonRadius = "full"

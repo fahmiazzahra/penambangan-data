@@ -1,19 +1,14 @@
 import streamlit as st
 
 from common import MODEL_LABEL, ROOT, angka, load_metadata, load_results
+from gaya import kepala
 
-st.title("Tentang Aplikasi")
-
-st.markdown(
-    """
-Aplikasi ini adalah luaran penelitian **"Perbandingan Algoritma Naive Bayes, Decision Tree, dan K-Nearest
-Neighbor untuk Klasifikasi Tingkat Risiko Kesehatan Ibu Hamil dengan Penanganan Data Duplikat"**, yang disusun
-untuk UTS–UAS mata kuliah Penambangan Data.
-"""
-)
+kepala("Tentang", "Penelitian di balik aplikasi ini",
+       "Luaran penelitian <b>Perbandingan Algoritma Naive Bayes, Decision Tree, dan K-Nearest Neighbor untuk Klasifikasi Tingkat Risiko "
+       "Kesehatan Ibu Hamil dengan Penanganan Data Duplikat</b>, disusun untuk UTS dan UAS mata kuliah Penambangan Data.")
 
 c1, c2 = st.columns(2)
-with c1, st.container(border=True):
+with c1.container(key="kartu_penyusun", height="stretch"):
     st.markdown(
         """
 **Penyusun**
@@ -27,7 +22,7 @@ with c1, st.container(border=True):
 | Program studi | Teknik Informatika S1, Fakultas Ilmu Komputer, Universitas Dian Nuswantoro |
 """
     )
-with c2, st.container(border=True):
+with c2.container(key="kartu_dataset", height="stretch"):
     st.markdown(
         """
 **Dataset**

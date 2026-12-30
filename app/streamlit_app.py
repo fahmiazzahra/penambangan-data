@@ -22,6 +22,12 @@ else:
         page_icon=":material/pregnant_woman:",
         layout="wide",
     )
+
+    from common import ROOT
+    from gaya import kaki, pasang_gaya
+
+    pasang_gaya()
+    st.logo(str(ROOT / "app" / "aset" / "logo.svg"), size="large")
     halaman = st.navigation(
         [
             st.Page("views/beranda.py", title="Beranda", icon=":material/home:", default=True),
@@ -34,3 +40,4 @@ else:
         position="top",
     )
     halaman.run()
+    kaki()

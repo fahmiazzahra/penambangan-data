@@ -53,10 +53,10 @@ Detail lengkap ada di `reports/results/` dan halaman **Model** pada aplikasi.
 
 | Halaman | Isi |
 |---|---|
-| Beranda | Kanvas masalah, angka utama, dan temuan |
-| Dataset | Laporan mutu data, pipeline praproses, bukti pemisahan data uji, eksplorasi, segmentasi K-Means |
-| Model | Perbandingan enam model dan baseline, kurva ROC dan precision-recall, ambang sesuai kapasitas bidan, penjelasan global dan lokal, alarm keliru per kelompok usia |
-| Prediksi | Satu pasien, banyak data dari CSV, dan pemantauan pergeseran data (PSI) |
+| Beranda | Contoh prediksi, angka utama, kanvas masalah, dan temuan |
+| Dataset | Eksplorasi, laporan mutu data, pipeline praproses, bukti pemisahan data uji, segmentasi K-Means |
+| Model | Peringkat dan perbandingan enam model dan baseline, kurva ROC dan precision-recall, ambang sesuai kapasitas bidan, penjelasan global dan lokal, alarm keliru per kelompok usia, laboratorium parameter |
+| Prediksi | Satu pasien (profil cepat, meteran peluang, alasan, kasus serupa), banyak data dari CSV, dan pemantauan pergeseran data (PSI) |
 | AI Studio | Tanya jawab tentang data, model, dan prediksi terakhir |
 | Tentang | Metode, diagram arsitektur, API, rencana pemantauan, batasan |
 
@@ -88,12 +88,14 @@ di *Secrets* Streamlit (pilihan lainnya dijelaskan di `app/asisten.py`). Kunci t
 │   ├── api.py            API prediksi
 │   ├── asisten.py        penjawab pertanyaan di AI Studio
 │   ├── common.py         pemuatan hasil, format angka, penjelasan prediksi
+│   ├── gaya.py           komponen tampilan (kartu, meteran, kaki halaman)
+│   ├── aset/             logo dan CSS
 │   └── views/            halaman Beranda, Dataset, Model, Prediksi, AI Studio, Tentang
 ├── models/               model .joblib, metadata, aturan Decision Tree
 ├── reports/
 │   ├── figures/          semua grafik
 │   └── results/          hasil eksperimen (CSV/JSON), log, hasil uji aplikasi
-├── tests/uji_aplikasi.py pengujian black-box aplikasi dan API (22 kasus uji)
+├── tests/uji_aplikasi.py pengujian black-box aplikasi dan API (25 kasus uji)
 └── proposal/
     └── Proposal UTS - A11.2024.15831 - ... .docx / .pdf   (10 halaman)
 ```

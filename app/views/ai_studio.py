@@ -1,6 +1,7 @@
 import streamlit as st
 
 from asisten import TOPIK_PREDIKSI, LayananGagal, jawab_dari_hasil, jawaban_siap, konfigurasi_llm, tanya_llm
+from gaya import judul_kartu, kepala
 
 MAKS_TANYA_LLM = 20  # per sesi, supaya kuota gratis tidak cepat habis
 SAPAAN = (
@@ -12,8 +13,8 @@ konfigurasi = konfigurasi_llm()
 riwayat = st.session_state.setdefault("riwayat_ai", [])
 dipakai = st.session_state.setdefault("jumlah_llm", 0)
 
-st.title("AI Studio")
-st.caption("Bertanya tentang data dan model dengan bahasa sehari-hari.")
+kepala("AI Studio", "Tanya jawab tentang data dan model",
+       "Tulis pertanyaan dengan bahasa sehari-hari, atau pilih salah satu pertanyaan cepat. Jawabannya diambil dari hasil penelitian di aplikasi ini.")
 
 
 def jawab(tanya: str):
@@ -40,25 +41,30 @@ def jawab(tanya: str):
     riwayat.append({"role": "assistant", "content": teks, "catatan": catatan})
 
 
-kiri, kanan = st.columns([2, 1], gap="large")
+kiri, kanan = st.columns([1.9, 1])
 with kanan:
-    st.markdown("**Pertanyaan cepat**")
     pilihan = None
-    for judul in [*jawaban_siap(), TOPIK_PREDIKSI]:
-        if st.button(judul, width="stretch"):
-            pilihan = judul
-    st.markdown("**Status**")
-    if konfigurasi:
-        st.markdown(f"Mode LLM, memakai `{konfigurasi['model']}`.")
-        st.caption("Pertanyaanmu dikirim ke layanan AI pihak ketiga. Jangan menulis nama atau identitas pasien.")
-    else:
-        st.markdown("Mode ringkasan. Jawaban dipilih dari hasil penelitian, **tanpa** LLM.")
-    if riwayat and st.button("Hapus percakapan", icon=":material/delete:"):
-        riwayat.clear()
-        pilihan = None
+    with st.container(key="kartu_cepat"):
+        judul_kartu("Pertanyaan cepat", ikon="bolt")
+        for judul in [*jawaban_siap(), TOPIK_PREDIKSI]:
+            if st.button(judul, width="stretch"):
+                pilihan = judul
+        if riwayat and st.button("Hapus percakapan", icon=":material/delete:", type="tertiary"):
+            riwayat.clear()
+            pilihan = None
+    with st.container(key="kartu_status"):
+        judul_kartu("Yang diketahui AI Studio", ikon="info")
+        if konfigurasi:
+            st.markdown(f"Mode LLM, memakai `{konfigurasi['model']}`.")
+            st.caption("Pertanyaanmu dikirim ke layanan AI pihak ketiga. Jangan menulis nama atau identitas pasien.")
+        else:
+            st.markdown("Mode ringkasan. Jawaban dipilih dari hasil penelitian, **tanpa** LLM.")
+        st.html('<ul class="daftar"><li>Dataset dan penanganan duplikatnya</li><li>Hasil keenam model dan alasan pemilihannya</li>'
+                "<li>Ambang, alarm keliru, dan segmentasi</li><li>Prediksi terakhir yang dibuat di halaman Prediksi</li></ul>")
 
-with kiri:
-    obrolan = st.container(height=520, border=True)
+with kiri.container(key="kartu_obrolan"):
+    judul_kartu("Asisten Risiko Ibu Hamil", "Tersambung ke layanan LLM" if konfigurasi else "Menjawab dari ringkasan hasil penelitian", "forum")
+    obrolan = st.container(height=600, border=False)
     ketik = st.chat_input("Tulis pertanyaan", max_chars=500)
     with obrolan:
         st.chat_message("assistant", avatar=":material/forum:").markdown(SAPAAN)
