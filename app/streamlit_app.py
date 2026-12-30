@@ -10,18 +10,15 @@ st.set_page_config(
     page_icon=":material/pregnant_woman:",
     layout="wide",
 )
-
-pages = [
-    st.Page("views/prediksi.py", title="Prediksi Risiko", icon=":material/monitor_heart:", default=True),
-    st.Page("views/eksplorasi.py", title="Eksplorasi Data", icon=":material/insights:"),
-    st.Page("views/evaluasi.py", title="Evaluasi Model", icon=":material/fact_check:"),
-    st.Page("views/tentang.py", title="Tentang", icon=":material/info:"),
-]
-
-with st.sidebar:
-    st.caption(
-        "Alat bantu skrining edukatif hasil penelitian Data Mining. "
-        "**Bukan** pengganti pemeriksaan oleh bidan/dokter."
-    )
-
-st.navigation(pages).run()
+halaman = st.navigation(
+    [
+        st.Page("views/beranda.py", title="Beranda", icon=":material/home:", default=True),
+        st.Page("views/dataset.py", title="Dataset", icon=":material/database:"),
+        st.Page("views/model.py", title="Model", icon=":material/fact_check:"),
+        st.Page("views/prediksi.py", title="Prediksi", icon=":material/monitor_heart:"),
+        st.Page("views/ai_studio.py", title="AI Studio", icon=":material/forum:"),
+        st.Page("views/tentang.py", title="Tentang", icon=":material/info:"),
+    ],
+    position="top",
+)
+halaman.run()

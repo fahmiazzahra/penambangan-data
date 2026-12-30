@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-import joblib
+import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -15,28 +15,34 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sklearn.preprocessing import MinMaxScaler, StandardScaler  # noqa: E402
-
 from src.config import (  # noqa: E402
     CLASS_LABEL_ID,
     CLASS_ORDER,
     FEATURE_INFO,
     FEATURES,
-    MODELS_DIR,
-    PLAUSIBLE_RANGE,
     RESULTS_DIR,
     TARGET,
 )
 from src.data import build_scenarios, load_raw  # noqa: E402
-from src.models import build_models  # noqa: E402
+from src.layanan import MODEL_CODES, baca_metadata, di_luar_data_latih, muat_model, predict_one  # noqa: E402, F401
+from src.penjelasan import shapley_eksak  # noqa: E402
 
-MODEL_CODES = ["NB-G", "NB-K", "DT", "KNN"]
 MODEL_LABEL = {
     "BASELINE": "Baseline (kelas mayoritas)",
     "NB-G": "Naive Bayes (Gaussian)",
     "NB-K": "Naive Bayes (Kategorikal)",
     "DT": "Decision Tree",
     "KNN": "K-Nearest Neighbor",
+    "RF": "Random Forest",
+    "LR": "Logistic Regression",
+}
+NAMA_PENDEK = {  # untuk grafik dan tabel yang sempit
+    "Age": "Usia",
+    "SystolicBP": "Sistolik",
+    "DiastolicBP": "Diastolik",
+    "BS": "Gula darah",
+    "BodyTemp": "Suhu (°F)",
+    "HeartRate": "Denyut jantung",
 }
 SCENARIO_LABEL = {
     "A": "A · Data mentah",
@@ -116,33 +122,12 @@ def load_training_df() -> pd.DataFrame:
 
 @st.cache_data
 def load_metadata() -> dict:
-    path = MODELS_DIR / "metadata.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def _params_from_meta(params: dict) -> dict:
-    lookup = {"StandardScaler": StandardScaler(), "MinMaxScaler": MinMaxScaler()}
-    return {k: lookup.get(v, v) if isinstance(v, str) else v for k, v in params.items()}
+    return baca_metadata()
 
 
 @st.cache_resource
 def load_models() -> dict:
-    """Memuat model .joblib. Jika gagal (mis. beda versi scikit-learn di server),
-    model dilatih ulang dari data dengan hyperparameter yang tersimpan di metadata."""
-    meta = load_metadata()
-    train = load_training_df()
-    X = train[FEATURES].to_numpy(dtype=float)
-    y = train[TARGET].to_numpy()
-    specs = build_models()
-    models = {}
-    for code in MODEL_CODES:
-        try:
-            models[code] = joblib.load(MODELS_DIR / f"{code}.joblib")
-        except Exception:
-            params = meta.get("model", {}).get(code, {}).get("parameter_terbaik", {})
-            pipe = specs[code]["pipeline"].set_params(**_params_from_meta(params))
-            models[code] = pipe.fit(X, y)
-    return models
+    return muat_model()
 
 
 @st.cache_data
@@ -155,38 +140,71 @@ def load_results() -> dict:
         p = RESULTS_DIR / name
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
+    def gabung(utama, tambahan):
+        bagian = [d for d in (csv(utama), csv(tambahan)) if d is not None]
+        return pd.concat(bagian, ignore_index=True) if bagian else None
+
     return {
-        "ringkasan": csv("ringkasan.csv"),
-        "per_fold": csv("skor_per_fold.csv"),
-        "inflasi": csv("inflasi_A_vs_B.csv"),
-        "uji": csv("uji_statistik.csv"),
+        "ringkasan": gabung("ringkasan.csv", "ringkasan_tambahan.csv"),
+        "per_fold": gabung("skor_per_fold.csv", "skor_per_fold_tambahan.csv"),
+        "uji": csv("uji_statistik_enam_model.csv"),
         "profil": js("data_profile.json"),
         "meta": js("meta_eksperimen.json"),
-        "parameter": js("parameter_terpilih.json"),
+        "interval": csv("interval_kepercayaan.csv"),
+        "kurva": csv("kurva_roc_pr.csv"),
+        "ambang": csv("ambang_kapasitas.csv"),
+        "kelompok": csv("audit_kelompok_usia.csv"),
+        "kepentingan": csv("kepentingan_atribut.csv"),
+        "lokal": js("penjelasan_lokal.json"),
+        "pemisahan": csv("bukti_pemisahan_data.csv"),
+        "meta_uas": js("meta_analisis_uas.json"),
+        "segmen_k": csv("segmentasi_pilih_k.csv"),
+        "segmen": csv("segmentasi_profil.csv"),
+        "segmen_titik": csv("segmentasi_titik.csv"),
+        "segmen_meta": js("segmentasi_meta.json"),
+        "psi_contoh": csv("psi_simulasi.csv"),
+        "psi_sampel": csv("psi_ukuran_sampel.csv"),
     }
 
 
 # ----------------------------------------------------------------------------- prediksi
-def predict_one(model, x: np.ndarray) -> tuple[str, dict]:
-    proba = model.predict_proba(x.reshape(1, -1))[0]
-    probs = {c: float(p) for c, p in zip(model.classes_, proba)}
-    return model.predict(x.reshape(1, -1))[0], {c: probs[c] for c in CLASS_ORDER}
-
-
 def out_of_range(x: np.ndarray) -> list[str]:
-    """Atribut yang nilainya di luar rentang data latih (prediksi kurang dapat diandalkan)."""
-    ranges = load_metadata().get("dataset", {}).get("rentang_atribut")
-    if not ranges:
-        train = load_training_df()
-        ranges = {f: {"min": train[f].min(), "max": train[f].max()} for f in FEATURES}
-    msgs = []
-    for f, v in zip(FEATURES, x):
-        lo, hi = ranges[f]["min"], ranges[f]["max"]
-        if f == "HeartRate":
-            lo = max(lo, PLAUSIBLE_RANGE[f][0])
-        if not lo <= v <= hi:
-            msgs.append(f"{feature_label(f)} = {angka_ringkas(v)} di luar rentang data latih ({angka_ringkas(lo)}–{angka_ringkas(hi)})")
-    return msgs
+    return di_luar_data_latih(x, load_metadata()["dataset"]["rentang_atribut"])
+
+
+@st.cache_data(max_entries=500)
+def kontribusi_atribut(kode: str, x: tuple) -> tuple[float, list[float]]:
+    """Kontribusi (nilai Shapley) tiap atribut terhadap P(Risiko Tinggi) pada model final."""
+    latar = load_training_df()[FEATURES].to_numpy(dtype=float)
+    dasar, kontribusi = shapley_eksak(load_models()[kode], np.array(x), latar, "high risk")
+    return dasar, kontribusi.tolist()
+
+
+def grafik_kontribusi(nilai: dict, kontribusi: dict):
+    """Diagram batang kontribusi (poin persen): ke kanan menaikkan, ke kiri menurunkan peluang Risiko Tinggi."""
+    pal = palette()
+    df = pd.DataFrame({"atribut": [f"{NAMA_PENDEK[f]}: {angka_ringkas(round(nilai[f], 1))}" for f in FEATURES],
+                       "lengkap": [feature_label(f) for f in FEATURES],
+                       "poin": [100 * kontribusi[f] for f in FEATURES]})
+    df["arah"] = np.where(df.poin >= 0, "Menaikkan", "Menurunkan")
+    df["teks"] = df.poin.map(lambda v: angka(v, 1, True))
+    urutan = df.reindex(df.poin.abs().sort_values(ascending=False).index).atribut.tolist()
+    batas = max(5.0, 1.35 * df.poin.abs().max())
+    dasar = alt.Chart(df).encode(
+        y=alt.Y("atribut:N", sort=urutan, title=None, axis=alt.Axis(labelLimit=180, labelOverlap=False)),
+        x=alt.X("poin:Q", title="Poin persen", scale=alt.Scale(domain=[-batas, batas]),
+                axis=alt.Axis(tickCount=7, labelExpr="replace(format(datum.value, 'd'), '-', '−')")),
+        tooltip=[alt.Tooltip("lengkap:N", title="Atribut"), alt.Tooltip("teks:N", title="Poin persen")],
+    )
+    batang = dasar.mark_bar(size=18).encode(
+        color=alt.Color("arah:N", scale=alt.Scale(domain=["Menaikkan", "Menurunkan"], range=[pal["div"][2], pal["div"][0]]),
+                        legend=alt.Legend(title=None, orient="top")))
+    warna = "#f0efec" if is_dark() else "#0b0b0b"
+    teks = alt.layer(
+        dasar.transform_filter("datum.poin >= 0").mark_text(align="left", dx=4, color=warna).encode(text="teks:N"),
+        dasar.transform_filter("datum.poin < 0").mark_text(align="right", dx=-4, color=warna).encode(text="teks:N"),
+    )
+    return (batang + teks).properties(height=alt.Step(28))
 
 
 def explain_tree(model, x: np.ndarray) -> list[str]:
